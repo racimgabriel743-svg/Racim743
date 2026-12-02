@@ -437,6 +437,7 @@ async function atualizarStatus(matricula,selectEl){
       body:JSON.stringify({
         action:'updateStatus',
         supervisor:supervisor,
+        aba:aba,
         matricula:matricula,
         status:novoStatus
       })
@@ -461,6 +462,7 @@ async function atualizarDesvio(matricula,selectEl){
       body:JSON.stringify({
         action:'updateDesvio',
         supervisor:supervisor,
+        aba:aba,
         matricula:matricula,
         desvio:novoDesvio
       })
@@ -481,6 +483,7 @@ async function remover(matricula){
       body:JSON.stringify({
         action:'removeBuffer',
         supervisor:supervisor,
+        aba:aba,
         matricula:matricula
       })
     });
