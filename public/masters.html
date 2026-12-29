@@ -34,9 +34,9 @@
     background: #333; color: #fff; border: 0; border-radius: 4px;
   }
   .topo button:disabled { opacity: .6; cursor: wait; }
+  #atualizado { font-size: 12px; color: #444; }
   .topo #btnVoltar { background: #666; }
   .topo #btnVoltar:hover { background: #444; }
-  #atualizado { font-size: 12px; color: #444; }
 
   .menu { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px; align-items: flex-start; }
   .rede { flex: 0 1 auto; border: 2px solid var(--branco); }
@@ -49,7 +49,7 @@
   }
   .rede.fort .rede-titulo:hover, .rede.fort .rede-titulo.ativo { background: var(--fort-escuro); }
   .rede.comper .rede-titulo:hover, .rede.comper .rede-titulo.ativo { background: var(--comper-escuro); }
-  .colunas { display: grid; grid-template-columns: 1fr 1fr; }
+  .colunas { display: grid; grid-template-columns: repeat(3, 1fr); }
   .colunas > div { padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
   .colunas > div + div { border-left: 2px solid var(--branco); }
 
@@ -96,7 +96,7 @@
   .resultado.fort th { background: #e06666; }
   .resultado.comper th { background: #6fa8dc; }
   .linha-filtro th { padding: 4px 6px; font-style: normal; }
-  .fbtn {
+    .fbtn {
     width: 100%; padding: 5px 6px; font-size: 13px; border: 1px solid #888; border-radius: 3px;
     background: #fff; color: #222; font-family: inherit; cursor: pointer; text-align: left;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -173,6 +173,7 @@
     comper: ['360','102','330','99','245','71','144','67','134']
   };
   var NOME_REDE = { fort: 'LOJAS FORT', comper: 'LOJAS COMPER' };
+  var NUM_COLUNAS = { fort: 4, comper: 3 };   // colunas de botões por rede
 
   var dados = { fort: [], comper: [] };
   var ultimoJSON = '';
@@ -206,6 +207,8 @@
     dados[rede].forEach(function (r) {
       if (r.numLoja && lista.indexOf(r.numLoja) === -1) lista.push(r.numLoja);
     });
+    // ordem crescente (menor número para o maior)
+    lista.sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10); });
     return lista;
   }
 
@@ -215,15 +218,22 @@
     var html = '';
     ['fort', 'comper'].forEach(function (rede) {
       var lojas = lojasDaRede(rede);
-      var meio = Math.ceil(lojas.length / 2);
-      var colA = lojas.slice(0, meio), colB = lojas.slice(meio);
+      // divide as lojas em colunas equilibradas (as primeiras colunas ficam com 1 a mais, se sobrar)
+      var nCol = NUM_COLUNAS[rede];
+      var base = Math.floor(lojas.length / nCol), extra = lojas.length % nCol;
+      var colunas = [], pos = 0;
+      for (var k = 0; k < nCol; k++) {
+        var qtd = base + (k < extra ? 1 : 0);
+        colunas.push(lojas.slice(pos, pos + qtd));
+        pos += qtd;
+      }
 
       function botoes(arr) {
         return arr.map(function (n) {
           var vazia = contaLoja(rede, n) ? '' : ' vazia';
           var ativo = sel.rede === rede && sel.loja === n ? ' ativo' : '';
           return '<button type="button" class="loja' + vazia + ativo +
-                 '" data-rede="' + rede + '" data-loja="' + esc(n) + '">LOJA ' + esc(n) + '</button>';
+                 '" data-rede="' + rede + '" data-loja="' + n + '">LOJA ' + esc(n) + '</button>';
         }).join('');
       }
 
@@ -231,7 +241,8 @@
       html += '<div class="rede ' + rede + '">' +
               '<button type="button" class="rede-titulo' + tituloAtivo + '" data-rede="' + rede + '" data-loja="">' +
               NOME_REDE[rede] + '</button>' +
-              '<div class="colunas"><div>' + botoes(colA) + '</div><div>' + botoes(colB) + '</div></div></div>';
+              '<div class="colunas" style="grid-template-columns:repeat(' + nCol + ',1fr)">' +
+              colunas.map(function (c) { return '<div>' + botoes(c) + '</div>'; }).join('') + '</div></div>';
     });
     html += '<div class="acoes">' +
             '<button type="button" id="btnPdf">Salvar PDF</button>' +
@@ -378,21 +389,20 @@
 
   function desenhar() { desenharMenu(); desenharResultado(); }
 
-  // Busca os dados na API do site (que lê a planilha MASTERS ESTOCADO E CROSS)
   function carregar() {
     var btn = document.getElementById('btnAtualizar');
     btn.disabled = true; btn.textContent = 'Atualizando...';
-    function falha(msg) {
-      document.getElementById('erro').innerHTML =
-        '<div class="erro">Não foi possível carregar os dados: ' + esc(msg) + '</div>';
-      btn.disabled = false; btn.textContent = 'Atualizar';
-    }
     fetch('/api/masters', { cache: 'no-store' })
       .then(function (r) {
         return r.json().catch(function () { return { ok: false, msg: 'HTTP ' + r.status }; });
       })
       .then(function (res) {
-        if (!res || !res.ok) return falha(res && res.msg ? res.msg : 'resposta inválida');
+        if (!res || !res.ok) {
+          document.getElementById('erro').innerHTML =
+            '<div class="erro">Não foi possível carregar os dados: ' + esc(res && res.msg ? res.msg : 'resposta inválida') + '</div>';
+          btn.disabled = false; btn.textContent = 'Atualizar';
+          return;
+        }
         document.getElementById('atualizado').textContent = 'Atualizado em ' + res.atualizadoEm;
         document.getElementById('erro').innerHTML = '';
         btn.disabled = false; btn.textContent = 'Atualizar';
@@ -403,7 +413,20 @@
           desenhar();
         }
       })
-      .catch(function (e) { falha(e && e.message ? e.message : e); });
+      .catch(function (e) {
+        document.getElementById('erro').innerHTML =
+          '<div class="erro">Não foi possível carregar os dados: ' + esc(e && e.message ? e.message : e) + '</div>';
+        btn.disabled = false; btn.textContent = 'Atualizar';
+      });
+  }
+
+  // Nome do arquivo: TITULO_dd-mm-hh-mm (ex.: MASTERS_-_LOJAS_COMPER_02-11-15-23)
+  function nomeArquivo(ext) {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    var carimbo = p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + p(d.getHours()) + '-' + p(d.getMinutes());
+    var base = atual.titulo.replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '');
+    return base + '_' + carimbo + '.' + ext;
   }
 
   // ===== Imprimir =====
@@ -451,7 +474,7 @@
         bodyStyles: { fontStyle: 'bold', textColor: 20 }
       });
 
-      var nome = atual.titulo.replace(/[^\w\-]+/g, '_') + '.pdf';
+      var nome = nomeArquivo('pdf');
       doc.save(nome);
     } catch (e) {
       alert('Não foi possível gerar o PDF (' + e.message + '). Use o botão Imprimir e escolha "Salvar como PDF".');
@@ -506,6 +529,7 @@
       g.fillText('Gerado em ' + new Date().toLocaleString('pt-BR'), M + tabW - 14, y + hTit / 2);
       y += hTit;
 
+
       // cabeçalho
       g.fillStyle = corCab; g.fillRect(M, y, tabW, hCab);
       g.fillStyle = '#fff'; g.font = 'italic bold 15px Arial'; g.textAlign = 'center';
@@ -559,7 +583,7 @@
         g.fillText('Nenhum master com esses filtros.', W / 2, y + hLin / 2);
       }
 
-      var nome = atual.titulo.replace(/[^\w\-]+/g, '_') + '.png';
+      var nome = nomeArquivo('png');
       cv.toBlob(function (blob) {
         if (!blob) { alert('Não foi possível gerar a imagem.'); return; }
         var url = URL.createObjectURL(blob);
