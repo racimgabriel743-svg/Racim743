@@ -47,6 +47,7 @@ select{padding:8px 10px;border-radius:6px;border:1px solid #ccc;min-width:120px}
 .statusAtestado{background-color:#fff9c4}
 .statusFerias{background-color:#ffe082}
 .statusFolga{background-color:#b3e5fc}
+.statusFolgaEscala{background-color:#d1c4e9}
 .statusAbandono{background-color:#e1bee7}
 .statusVazio{background-color:#eeeeee}
 .actions-panel{display:flex;gap:15px;align-items:center;flex-wrap:wrap}
@@ -342,6 +343,7 @@ function statusToClass(status){
     "Atestado":"statusAtestado",
     "Férias":"statusFerias",
     "Folga":"statusFolga",
+    "Folga de Escala":"statusFolgaEscala",
     "Abandono":"statusAbandono"
   };
   return classes[status]||"statusVazio";
@@ -400,6 +402,7 @@ function renderTabela(lista){
             <option value="Afastado" ${c.status==="Afastado"?"selected":""}>🏥 Afastado</option>
             <option value="Férias" ${c.status==="Férias"?"selected":""}>🏖️ Férias</option>
             <option value="Folga" ${c.status==="Folga"?"selected":""}>😴 Folga</option>
+            <option value="Folga de Escala" ${c.status==="Folga de Escala"?"selected":""}>📅 Folga de Escala</option>
             <option value="Abandono" ${c.status==="Abandono"?"selected":""}>🚫 Abandono</option>
           </select>
         </td>
